@@ -1,0 +1,197 @@
+{
+  "name": "cy-vscode-extension",
+  "displayName": "Cy",
+  "description": "Language support and source-level debugging for the Cy programming language.",
+  "version": "0.1.0",
+  "publisher": "cy-lang",
+  "private": true,
+  "engines": {
+    "vscode": "^1.95.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Debuggers"
+  ],
+  "activationEvents": [
+    "onLanguage:cy",
+    "onDebugResolve:cy",
+    "onDebugInitialConfigurations"
+  ],
+  "main": "./out/extension.js",
+  "scripts": {
+    "generate:syntax": "node tools/generate-tm-grammar.mjs",
+    "check:syntax": "node tools/generate-tm-grammar.mjs --check",
+    "prebuild": "npm run generate:syntax",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc -p ./",
+    "test": "node --test test/*.test.mjs"
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "cy",
+        "aliases": [
+          "Cy",
+          "cy"
+        ],
+        "extensions": [
+          ".cy"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "cy",
+        "scopeName": "source.cy",
+        "path": "./syntaxes/cy.tmLanguage.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "cy.runFile",
+        "title": "Run Cy File",
+        "category": "Cy",
+        "icon": "$(play)"
+      },
+      {
+        "command": "cy.debugFile",
+        "title": "Debug Cy File",
+        "category": "Cy",
+        "icon": "$(debug-alt)"
+      },
+      {
+        "command": "cy.restartLanguageServer",
+        "title": "Restart Language Server",
+        "category": "Cy"
+      }
+    ],
+    "menus": {
+      "editor/title/run": [
+        {
+          "command": "cy.runFile",
+          "when": "resourceLangId == cy",
+          "group": "navigation@1"
+        },
+        {
+          "command": "cy.debugFile",
+          "when": "resourceLangId == cy",
+          "group": "navigation@2"
+        }
+      ]
+    },
+    "debuggers": [
+      {
+        "type": "cy",
+        "label": "Cy Debugger",
+        "languages": [
+          "cy"
+        ],
+        "configurationAttributes": {
+          "launch": {
+            "required": [],
+            "properties": {
+              "program": {
+                "type": "string",
+                "description": "Absolute path to the Cy source file to debug.",
+                "default": "${file}"
+              },
+              "args": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Command line arguments passed to the Cy program.",
+                "default": []
+              },
+              "cwd": {
+                "type": "string",
+                "description": "Working directory for the debugged program.",
+                "default": "${workspaceFolder}"
+              },
+              "env": {
+                "type": "object",
+                "description": "Environment variables passed to the program.",
+                "default": {}
+              },
+              "console": {
+                "type": "string",
+                "enum": [
+                  "integratedTerminal",
+                  "internalConsole"
+                ],
+                "description": "Where to launch the debug target.",
+                "default": "integratedTerminal"
+              },
+              "stopOnEntry": {
+                "type": "boolean",
+                "description": "Automatically stop at the entry of main().",
+                "default": false
+              }
+            }
+          }
+        },
+        "initialConfigurations": [
+          {
+            "name": "Cy Debugger: Current File",
+            "type": "cy",
+            "request": "launch",
+            "program": "${file}",
+            "console": "integratedTerminal"
+          }
+        ],
+        "configurationSnippets": [
+          {
+            "label": "Cy Debugger: Current File",
+            "description": "Build with DWARF debug info and debug the active Cy file.",
+            "body": {
+              "name": "Cy Debugger: Current File",
+              "type": "cy",
+              "request": "launch",
+              "program": "^\"\\${file}\"",
+              "console": "integratedTerminal"
+            }
+          }
+        ]
+      }
+    ],
+    "configuration": {
+      "title": "Cy",
+      "properties": {
+        "cy.pythonPath": {
+          "type": "string",
+          "default": "python",
+          "description": "Path to the Python 3.14 interpreter in the cylang environment."
+        },
+        "cy.compilerRoot": {
+          "type": "string",
+          "default": "",
+          "description": "Optional explicit path to the cy-lang repository root."
+        },
+        "cy.lldbDapPath": {
+          "type": "string",
+          "default": "",
+          "description": "Optional explicit path to the LLVM lldb-dap executable."
+        },
+        "cy.debug.showInlineValues": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show inline variable values in the editor while stepping."
+        },
+        "cy.analysis.typeflowDiagnostics": {
+          "type": "boolean",
+          "default": false,
+          "description": "Run optional TypeFlow static checks on save."
+        }
+      }
+    }
+  },
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.7",
+    "@types/vscode": "^1.95.0",
+    "typescript": "^5.7.3"
+  }
+}
