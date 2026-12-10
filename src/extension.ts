@@ -1,15 +1,26 @@
+import * as path from 'node:path';
 import * as vscode from 'vscode';
 import {
   CyDebugAdapterDescriptorFactory,
   CyDebugConfigurationProvider
 } from './debugProvider.js';
-import { CyLspClientManager, resolveToolchainPaths } from './lspClient.js';
+import { CyInlineValuesProvider } from './inlineValuesProvider.js';
+import {
+  buildPythonPathEnv,
+  CyLspClientManager,
+  resolveToolchainPaths
+} from './lspClient.js';
 
 let lspManager: CyLspClientManager | undefined;
 let runTerminal: vscode.Terminal | undefined;
 
 async function resolveTargetCyUri(uri?: vscode.Uri): Promise<vscode.Uri | undefined> {
   if (uri && uri.fsPath.endsWith('.cy')) {
+    for (const doc of vscode.workspace.textDocuments) {
+      if (doc.isDirty && doc.uri.fsPath === uri.fsPath) {
+        await doc.save();
+      }
+    }
     return uri;
   }
   const active = vscode.window.activeTextEditor?.document;
@@ -27,11 +38,21 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   lspManager = new CyLspClientManager(context);
   context.subscriptions.push(lspManager);
 
+  const configProvider = new CyDebugConfigurationProvider();
   context.subscriptions.push(
-    vscode.debug.registerDebugConfigurationProvider('cy', new CyDebugConfigurationProvider()),
+    vscode.debug.registerDebugConfigurationProvider('cy', configProvider),
+    vscode.debug.registerDebugConfigurationProvider(
+      'cy',
+      configProvider,
+      vscode.DebugConfigurationProviderTriggerKind.Dynamic
+    ),
     vscode.debug.registerDebugAdapterDescriptorFactory(
       'cy',
       new CyDebugAdapterDescriptorFactory(context.extensionPath)
+    ),
+    vscode.languages.registerInlineValuesProvider(
+      { language: 'cy' },
+      new CyInlineValuesProvider()
     )
   );
 
@@ -42,16 +63,19 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         return;
       }
       const toolchain = resolveToolchainPaths(context.extensionPath);
+      const folder = vscode.workspace.getWorkspaceFolder(target);
+      const runCwd = folder?.uri.fsPath ?? path.dirname(target.fsPath);
       if (!runTerminal || runTerminal.exitStatus !== undefined) {
         runTerminal = vscode.window.createTerminal({
           name: 'Cy',
-          cwd: toolchain.compilerRoot
+          cwd: runCwd,
+          env: buildPythonPathEnv(toolchain)
         });
       }
       runTerminal.show(true);
       const quotedPy = JSON.stringify(toolchain.pythonPath);
       const quotedFile = JSON.stringify(target.fsPath);
-      runTerminal.sendText(`PYTHONPATH=. ${quotedPy} -m cyc.main run ${quotedFile}`);
+      runTerminal.sendText(`${quotedPy} -m cyc.main run ${quotedFile}`);
     }),
     vscode.commands.registerCommand('cy.debugFile', async (uri?: vscode.Uri) => {
       const target = await resolveTargetCyUri(uri);
@@ -64,6 +88,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         type: 'cy',
         request: 'launch',
         program: target.fsPath,
+        cwd: folder?.uri.fsPath ?? path.dirname(target.fsPath),
         console: 'integratedTerminal'
       });
     }),

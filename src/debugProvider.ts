@@ -1,38 +1,55 @@
-import * as path from 'node:path';
 import * as vscode from 'vscode';
+import {
+  createInitialCyDebugConfigurations,
+  resolveCyLaunchConfiguration,
+  type RawCyDebugConfig
+} from './debugConfigCore.js';
 import { buildPythonPathEnv, resolveToolchainPaths } from './lspClient.js';
 
 export class CyDebugConfigurationProvider implements vscode.DebugConfigurationProvider {
+  public provideDebugConfigurations(
+    _folder: vscode.WorkspaceFolder | undefined
+  ): vscode.ProviderResult<vscode.DebugConfiguration[]> {
+    return createInitialCyDebugConfigurations() as vscode.DebugConfiguration[];
+  }
+
   public resolveDebugConfiguration(
     folder: vscode.WorkspaceFolder | undefined,
     config: vscode.DebugConfiguration
   ): vscode.ProviderResult<vscode.DebugConfiguration> {
-    if (!config.type && !config.request && !config.name) {
-      const editor = vscode.window.activeTextEditor;
-      if (editor && editor.document.languageId === 'cy') {
-        config.type = 'cy';
-        config.name = 'Cy Debugger: Current File';
-        config.request = 'launch';
-        config.program = '${file}';
-        config.console = 'integratedTerminal';
-      }
-    }
+    const editor = vscode.window.activeTextEditor;
+    const activeCtx = editor
+      ? {
+          languageId: editor.document.languageId,
+          fsPath: editor.document.uri.fsPath
+        }
+      : undefined;
 
-    if (!config.program) {
-      const editor = vscode.window.activeTextEditor;
-      if (editor && editor.document.languageId === 'cy') {
-        config.program = editor.document.uri.fsPath;
-      } else {
-        void vscode.window.showErrorMessage('Cannot launch Cy Debugger: no active .cy file found.');
-        return undefined;
-      }
+    const outcome = resolveCyLaunchConfiguration(
+      config as RawCyDebugConfig,
+      folder?.uri.fsPath,
+      activeCtx
+    );
+    if (outcome.errorMessage || !outcome.config) {
+      void vscode.window.showErrorMessage(
+        outcome.errorMessage ?? 'Failed to resolve Cy debug configuration.'
+      );
+      return undefined;
     }
+    return outcome.config as vscode.DebugConfiguration;
+  }
 
-    if (!config.cwd) {
-      config.cwd = folder?.uri.fsPath ?? path.dirname(String(config.program));
-    }
-    if (!config.console) {
-      config.console = 'integratedTerminal';
+  public async resolveDebugConfigurationWithSubstitutedVariables(
+    _folder: vscode.WorkspaceFolder | undefined,
+    config: vscode.DebugConfiguration
+  ): Promise<vscode.DebugConfiguration | undefined> {
+    const programPath = typeof config.program === 'string' ? config.program : '';
+    if (programPath) {
+      for (const doc of vscode.workspace.textDocuments) {
+        if (doc.isDirty && doc.uri.fsPath === programPath) {
+          await doc.save();
+        }
+      }
     }
     return config;
   }

@@ -3,6 +3,7 @@ import * as fs from 'node:fs';
 import * as vscode from 'vscode';
 import {
   LanguageClient,
+  State,
   type LanguageClientOptions,
   type ServerOptions
 } from 'vscode-languageclient/node.js';
@@ -69,16 +70,59 @@ export function buildPythonPathEnv(paths: ResolvedToolchainPaths): Record<string
 export class CyLspClientManager implements vscode.Disposable {
   private client: LanguageClient | undefined;
   private readonly outputChannel: vscode.OutputChannel;
+  private readonly statusBarItem: vscode.StatusBarItem;
+  private readonly editorListener: vscode.Disposable;
+  private readonly configListener: vscode.Disposable;
 
   public constructor(private readonly context: vscode.ExtensionContext) {
     this.outputChannel = vscode.window.createOutputChannel('Cy Language Server');
+    this.statusBarItem = vscode.window.createStatusBarItem(
+      vscode.StatusBarAlignment.Right,
+      100
+    );
+    this.statusBarItem.name = 'Cy Language Server';
+    this.statusBarItem.command = 'cy.restartLanguageServer';
+    this.updateStatusBar('starting');
+    this.syncStatusBarVisibility();
+
+    this.editorListener = vscode.window.onDidChangeActiveTextEditor(() => {
+      this.syncStatusBarVisibility();
+    });
+    this.configListener = vscode.workspace.onDidChangeConfiguration((event) => {
+      if (
+        event.affectsConfiguration('cy.pythonPath') ||
+        event.affectsConfiguration('cy.compilerRoot')
+      ) {
+        void this.restart();
+      } else if (
+        event.affectsConfiguration('cy.analysis.typeflowDiagnostics') &&
+        this.client
+      ) {
+        const typeflowEnabled = vscode.workspace
+          .getConfiguration('cy')
+          .get<boolean>('analysis.typeflowDiagnostics', false);
+        void this.client.sendNotification('workspace/didChangeConfiguration', {
+          settings: {
+            cy: {
+              analysis: {
+                typeflowDiagnostics: typeflowEnabled
+              }
+            }
+          }
+        });
+      }
+    });
   }
 
   public async start(): Promise<void> {
     if (this.client) {
       return;
     }
+    this.updateStatusBar('starting');
     const toolchain = resolveToolchainPaths(this.context.extensionPath);
+    const typeflowDiagnostics = vscode.workspace
+      .getConfiguration('cy')
+      .get<boolean>('analysis.typeflowDiagnostics', false);
     const args = ['-m', 'cy_lang_server', '--stdio', '--compiler-root', toolchain.compilerRoot];
     const serverOptions: ServerOptions = {
       command: toolchain.pythonPath,
@@ -90,7 +134,11 @@ export class CyLspClientManager implements vscode.Disposable {
     };
     const clientOptions: LanguageClientOptions = {
       documentSelector: [{ scheme: 'file', language: 'cy' }],
-      outputChannel: this.outputChannel
+      outputChannel: this.outputChannel,
+      initializationOptions: {
+        compilerRoot: toolchain.compilerRoot,
+        typeflowDiagnostics
+      }
     };
     this.client = new LanguageClient(
       'cy-lang-server',
@@ -98,7 +146,22 @@ export class CyLspClientManager implements vscode.Disposable {
       serverOptions,
       clientOptions
     );
-    await this.client.start();
+    this.client.onDidChangeState((change) => {
+      if (change.newState === State.Running) {
+        this.updateStatusBar('running');
+      } else if (change.newState === State.Starting) {
+        this.updateStatusBar('starting');
+      } else {
+        this.updateStatusBar('stopped');
+      }
+    });
+    try {
+      await this.client.start();
+      this.updateStatusBar('running');
+    } catch (err) {
+      this.updateStatusBar('error');
+      this.outputChannel.appendLine(`Failed to start Cy Language Server: ${String(err)}`);
+    }
   }
 
   public async restart(): Promise<void> {
@@ -112,11 +175,40 @@ export class CyLspClientManager implements vscode.Disposable {
     }
     const active = this.client;
     this.client = undefined;
+    this.updateStatusBar('stopped');
     await active.stop();
   }
 
   public dispose(): void {
+    this.editorListener.dispose();
+    this.configListener.dispose();
+    this.statusBarItem.dispose();
     void this.stop();
     this.outputChannel.dispose();
+  }
+
+  private updateStatusBar(state: 'starting' | 'running' | 'stopped' | 'error'): void {
+    if (state === 'running') {
+      this.statusBarItem.text = '$(check) Cy';
+      this.statusBarItem.tooltip = 'Cy Language Server is running (click to restart)';
+    } else if (state === 'starting') {
+      this.statusBarItem.text = '$(sync~spin) Cy';
+      this.statusBarItem.tooltip = 'Starting Cy Language Server...';
+    } else if (state === 'error') {
+      this.statusBarItem.text = '$(warning) Cy';
+      this.statusBarItem.tooltip = 'Cy Language Server failed to start (click to retry)';
+    } else {
+      this.statusBarItem.text = '$(circle-slash) Cy';
+      this.statusBarItem.tooltip = 'Cy Language Server stopped (click to start)';
+    }
+  }
+
+  private syncStatusBarVisibility(): void {
+    const activeDoc = vscode.window.activeTextEditor?.document;
+    if (activeDoc && activeDoc.languageId === 'cy') {
+      this.statusBarItem.show();
+    } else {
+      this.statusBarItem.hide();
+    }
   }
 }
