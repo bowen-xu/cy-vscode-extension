@@ -4,7 +4,24 @@
   "description": "Language support and source-level debugging for the Cy programming language.",
   "version": "0.1.0",
   "publisher": "cy-lang",
+  "license": "MIT",
   "private": true,
+  "homepage": "https://github.com/bowen-xu/cy-vscode-extension#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bowen-xu/cy-vscode-extension.git"
+  },
+  "bugs": {
+    "url": "https://github.com/bowen-xu/cy-vscode-extension/issues"
+  },
+  "keywords": [
+    "cy",
+    "cy-lang",
+    "language",
+    "lsp",
+    "debugger",
+    "dap"
+  ],
   "engines": {
     "vscode": "^1.95.0"
   },
