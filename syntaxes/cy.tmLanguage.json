@@ -13,10 +13,16 @@
       "include": "#decorators"
     },
     {
+      "include": "#imports"
+    },
+    {
       "include": "#function-definitions"
     },
     {
       "include": "#class-definitions"
+    },
+    {
+      "include": "#constants"
     },
     {
       "include": "#keywords"
@@ -25,16 +31,31 @@
       "include": "#types"
     },
     {
+      "include": "#builtin-classes"
+    },
+    {
       "include": "#builtins"
     },
     {
-      "include": "#constants"
+      "include": "#member-access"
+    },
+    {
+      "include": "#function-calls"
+    },
+    {
+      "include": "#type-identifiers"
+    },
+    {
+      "include": "#constant-caps"
     },
     {
       "include": "#numbers"
     },
     {
       "include": "#operators"
+    },
+    {
+      "include": "#identifiers"
     }
   ],
   "repository": {
@@ -102,6 +123,41 @@
         }
       ]
     },
+    "imports": {
+      "patterns": [
+        {
+          "match": "^\\s*(from)\\s+([A-Za-z_][A-Za-z0-9_.]*)\\s+(import)\\b",
+          "captures": {
+            "1": {
+              "name": "keyword.control.import.cy"
+            },
+            "2": {
+              "name": "entity.name.type.namespace.cy"
+            },
+            "3": {
+              "name": "keyword.control.import.cy"
+            }
+          }
+        },
+        {
+          "match": "^\\s*(import)\\s+([A-Za-z_][A-Za-z0-9_.]*)(?:\\s+(as)\\s+([A-Za-z_][A-Za-z0-9_]*))?",
+          "captures": {
+            "1": {
+              "name": "keyword.control.import.cy"
+            },
+            "2": {
+              "name": "entity.name.type.namespace.cy"
+            },
+            "3": {
+              "name": "keyword.control.import.cy"
+            },
+            "4": {
+              "name": "entity.name.type.namespace.cy"
+            }
+          }
+        }
+      ]
+    },
     "function-definitions": {
       "patterns": [
         {
@@ -132,18 +188,26 @@
         }
       ]
     },
+    "constants": {
+      "patterns": [
+        {
+          "name": "constant.language.cy",
+          "match": "\\b(False|None|True)\\b"
+        }
+      ]
+    },
     "keywords": {
       "patterns": [
         {
           "name": "keyword.control.cy",
-          "match": "\\b(break|case|continue|del|elif|else|except|finally|for|from|if|import|in|match|pass|raise|return|try|while)\\b"
+          "match": "\\b(as|break|case|continue|del|elif|else|except|finally|for|from|if|import|in|match|pass|raise|return|try|while)\\b"
         },
         {
           "name": "keyword.other.declaration.cy",
-          "match": "\\b(as|class|def|global|lambda|new|nonlocal|protocol)\\b"
+          "match": "\\b(class|def|global|lambda|new|nonlocal|protocol)\\b"
         },
         {
-          "name": "keyword.operator.logical.cy",
+          "name": "keyword.operator.expression.cy",
           "match": "\\b(and|not|or)\\b"
         },
         {
@@ -155,8 +219,16 @@
     "types": {
       "patterns": [
         {
-          "name": "storage.type.cy",
-          "match": "\\b(array|bool|callable|const|cref|dict|float32|float64|ilist|int16|int32|int64|int8|Iterable|Iterator|list|None|NoneType|optional|ref|set|slice|str|tuple|type|uint16|uint32|uint64|uint8|uref|variant|vref)\\b"
+          "name": "support.type.cy",
+          "match": "\\b(array|bool|callable|const|cref|dict|float32|float64|ilist|int16|int32|int64|int8|Iterable|Iterator|list|NoneType|optional|ref|set|slice|str|tuple|type|uint16|uint32|uint64|uint8|uref|variant|vref)\\b"
+        }
+      ]
+    },
+    "builtin-classes": {
+      "patterns": [
+        {
+          "name": "support.class.builtin.cy",
+          "match": "\\b(BaseException|Exception|Protocol|range|RuntimeError|StopIteration|TypeError|ValueError)\\b"
         }
       ]
     },
@@ -164,15 +236,63 @@
       "patterns": [
         {
           "name": "support.function.builtin.cy",
-          "match": "\\b(_|classmethod|hasattr|isinstance|overload|property|staticmethod|unsafe_cast)\\b"
+          "match": "\\b(alloc|classmethod|dealloc|hasattr|isinstance|len|overload|print|property|staticmethod|unsafe_cast)\\b"
         }
       ]
     },
-    "constants": {
+    "member-access": {
       "patterns": [
         {
-          "name": "constant.language.cy",
-          "match": "\\b(False|None|True)\\b"
+          "match": "\\.([A-Za-z_][A-Za-z0-9_]*)(?=\\s*\\()",
+          "captures": {
+            "1": {
+              "name": "entity.name.function.member.cy"
+            }
+          }
+        },
+        {
+          "match": "\\.([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": {
+              "name": "variable.other.property.cy"
+            }
+          }
+        }
+      ]
+    },
+    "function-calls": {
+      "patterns": [
+        {
+          "match": "\\b([A-Z][A-Za-z0-9_]*)(?=\\s*\\()",
+          "captures": {
+            "1": {
+              "name": "entity.name.type.class.cy"
+            }
+          }
+        },
+        {
+          "match": "\\b([A-Za-z_][A-Za-z0-9_]*)(?=\\s*\\()",
+          "captures": {
+            "1": {
+              "name": "entity.name.function.call.cy"
+            }
+          }
+        }
+      ]
+    },
+    "type-identifiers": {
+      "patterns": [
+        {
+          "name": "entity.name.type.class.cy",
+          "match": "\\b(?:[A-Z][A-Za-z0-9_]*[a-z][A-Za-z0-9_]*|[A-Z])\\b"
+        }
+      ]
+    },
+    "constant-caps": {
+      "patterns": [
+        {
+          "name": "constant.other.caps.cy",
+          "match": "\\b[A-Z][A-Z0-9_]+\\b"
         }
       ]
     },
@@ -209,6 +329,14 @@
         {
           "name": "keyword.operator.cy",
           "match": "->|//|\\*\\*|<<|>>|==|!=|<=|>=|[=+\\-*/%|&^<>]"
+        }
+      ]
+    },
+    "identifiers": {
+      "patterns": [
+        {
+          "name": "variable.other.readwrite.cy",
+          "match": "\\b[A-Za-z_][A-Za-z0-9_]*\\b"
         }
       ]
     }
