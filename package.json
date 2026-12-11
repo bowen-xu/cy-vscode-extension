@@ -47,6 +47,59 @@
         "path": "./syntaxes/cy.tmLanguage.json"
       }
     ],
+    "semanticTokenScopes": [
+      {
+        "language": "cy",
+        "scopes": {
+          "namespace": [
+            "entity.name.type.namespace.cy"
+          ],
+          "type": [
+            "support.type.cy"
+          ],
+          "class": [
+            "entity.name.type.class.cy"
+          ],
+          "interface": [
+            "entity.name.type.interface.cy"
+          ],
+          "typeParameter": [
+            "entity.name.type.parameter.cy"
+          ],
+          "function": [
+            "entity.name.function.cy"
+          ],
+          "function.defaultLibrary": [
+            "support.function.builtin.cy"
+          ],
+          "method": [
+            "entity.name.function.member.cy"
+          ],
+          "parameter": [
+            "variable.parameter.cy"
+          ],
+          "variable": [
+            "variable.other.readwrite.cy"
+          ],
+          "property": [
+            "variable.other.property.cy"
+          ],
+          "property.readonly": [
+            "variable.other.constant.property.cy"
+          ]
+        }
+      }
+    ],
+    "configurationDefaults": {
+      "[cy]": {
+        "editor.semanticHighlighting.enabled": true
+      }
+    },
+    "breakpoints": [
+      {
+        "language": "cy"
+      }
+    ],
     "commands": [
       {
         "command": "cy.runFile",

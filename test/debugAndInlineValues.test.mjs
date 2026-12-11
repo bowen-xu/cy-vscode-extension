@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   extractInlineValuesForViewport,
   findEnclosingFunctionStartLine,
@@ -7,8 +10,16 @@ import {
 } from '../out/inlineValuesCore.js';
 import {
   createInitialCyDebugConfigurations,
+  quotePosixArg,
   resolveCyLaunchConfiguration
 } from '../out/debugConfigCore.js';
+import { selectToolchainPython } from '../out/toolchainCore.js';
+
+test('package.json contributes breakpoints for language cy', () => {
+  const pkgPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../package.json');
+  const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+  assert.deepEqual(pkg.contributes?.breakpoints, [{ language: 'cy' }]);
+});
 
 test('maskStringsAndComments preserves column indices while masking literals and comments', () => {
   const line = '    greeting: str = "hello # world" # x = 99';
@@ -46,7 +57,7 @@ test('extractInlineValuesForViewport restricts to enclosing function and extract
   ]);
 });
 
-test('resolveCyLaunchConfiguration supports zero-config F5 and workspace defaults', () => {
+test('resolveCyLaunchConfiguration supports zero-config F5, integratedTerminal, and internalConsoleOptions=neverOpen', () => {
   const zeroConfig = resolveCyLaunchConfiguration({}, '/workspace/demo', {
     languageId: 'cy',
     fsPath: '/workspace/demo/app.cy'
@@ -59,8 +70,16 @@ test('resolveCyLaunchConfiguration supports zero-config F5 and workspace default
     program: '/workspace/demo/app.cy',
     cwd: '/workspace/demo',
     console: 'integratedTerminal',
+    internalConsoleOptions: 'neverOpen',
     args: []
   });
+
+  const internalConsole = resolveCyLaunchConfiguration(
+    { program: '/workspace/demo/app.cy', console: 'internalConsole' },
+    '/workspace/demo',
+    undefined
+  );
+  assert.equal(internalConsole.config?.internalConsoleOptions, undefined);
 
   const missing = resolveCyLaunchConfiguration({}, undefined, {
     languageId: 'markdown',
@@ -72,4 +91,15 @@ test('resolveCyLaunchConfiguration supports zero-config F5 and workspace default
   assert.equal(initial.length, 1);
   assert.equal(initial[0]?.type, 'cy');
   assert.equal(initial[0]?.console, 'integratedTerminal');
+});
+
+test('selectToolchainPython falls back from non-cylang conda env (e.g. NARS) to cylang', () => {
+  const chosen = selectToolchainPython('/opt/homebrew/Caskroom/miniforge/base/envs/NARS/bin/python');
+  assert.equal(chosen.pythonPath, '/opt/homebrew/Caskroom/miniforge/base/envs/cylang/bin/python');
+  assert.ok(chosen.fallbackNote?.includes('automatically switched'));
+});
+
+test('quotePosixArg leaves clean paths unquoted and safely escapes spaces/quotes', () => {
+  assert.equal(quotePosixArg('/Users/bowenxu/Codes/cy-lang/examples/fib.cy'), '/Users/bowenxu/Codes/cy-lang/examples/fib.cy');
+  assert.equal(quotePosixArg('/tmp/my dir/a\'b.cy'), "'/tmp/my dir/a'\\''b.cy'");
 });

@@ -9,6 +9,7 @@ export interface RawCyDebugConfig {
   cwd?: string;
   env?: Record<string, string>;
   console?: 'integratedTerminal' | 'internalConsole';
+  internalConsoleOptions?: 'neverOpen' | 'openOnSessionStart' | 'openOnFirstSessionStart';
   stopOnEntry?: boolean;
   [key: string]: unknown;
 }
@@ -72,8 +73,18 @@ export function resolveCyLaunchConfiguration(
   if (!resolved.console) {
     resolved.console = 'integratedTerminal';
   }
+  if (resolved.console !== 'internalConsole' && !resolved.internalConsoleOptions) {
+    resolved.internalConsoleOptions = 'neverOpen';
+  }
   if (!Array.isArray(resolved.args)) {
     resolved.args = [];
   }
   return { config: resolved };
+}
+
+export function quotePosixArg(arg: string): string {
+  if (arg.length > 0 && /^[A-Za-z0-9_./:@=-]+$/.test(arg)) {
+    return arg;
+  }
+  return `'${arg.replace(/'/g, "'\\''")}'`;
 }

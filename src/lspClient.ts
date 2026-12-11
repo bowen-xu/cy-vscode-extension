@@ -1,5 +1,6 @@
 import * as path from 'node:path';
 import * as fs from 'node:fs';
+import * as os from 'node:os';
 import * as vscode from 'vscode';
 import {
   LanguageClient,
@@ -7,6 +8,7 @@ import {
   type LanguageClientOptions,
   type ServerOptions
 } from 'vscode-languageclient/node.js';
+import { findCompilerRootFrom, selectToolchainPython } from './toolchainCore.js';
 
 export interface ResolvedToolchainPaths {
   readonly pythonPath: string;
@@ -14,26 +16,44 @@ export interface ResolvedToolchainPaths {
   readonly lspSrcRoot: string;
   readonly dapSrcRoot: string;
   readonly lldbDapPath: string | undefined;
+  readonly pythonFallbackNote?: string;
 }
 
 export function resolveToolchainPaths(extensionPath: string): ResolvedToolchainPaths {
   const config = vscode.workspace.getConfiguration('cy');
   const configuredPython = config.get<string>('pythonPath', '').trim();
-  const defaultCondaPython = '/opt/homebrew/Caskroom/miniforge/base/envs/cylang/bin/python';
-  const pythonPath =
-    configuredPython && configuredPython !== 'python'
-      ? configuredPython
-      : fs.existsSync(defaultCondaPython)
-        ? defaultCondaPython
-        : configuredPython || 'python3';
+  const { pythonPath, fallbackNote } = selectToolchainPython(configuredPython);
+
+  let realExtensionPath = extensionPath;
+  try {
+    realExtensionPath = fs.realpathSync(extensionPath);
+  } catch {
+    realExtensionPath = extensionPath;
+  }
 
   const configuredRoot = config.get<string>('compilerRoot', '').trim();
-  const siblingRoot = path.resolve(extensionPath, '..');
+  const activeDocDir = vscode.window.activeTextEditor?.document.uri.fsPath
+    ? path.dirname(vscode.window.activeTextEditor.document.uri.fsPath)
+    : undefined;
+  let workspaceCandidate: string | undefined;
+  for (const folder of vscode.workspace.workspaceFolders ?? []) {
+    const found = findCompilerRootFrom(folder.uri.fsPath);
+    if (found) {
+      workspaceCandidate = found;
+      break;
+    }
+  }
+  const homeDefaultCandidate = findCompilerRootFrom(path.join(os.homedir(), 'Codes', 'cy-lang'));
+
   const compilerRoot =
     configuredRoot ||
-    (fs.existsSync(path.join(siblingRoot, 'cyc'))
-      ? siblingRoot
-      : vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? siblingRoot);
+    findCompilerRootFrom(path.resolve(realExtensionPath, '..')) ||
+    findCompilerRootFrom(path.resolve(extensionPath, '..')) ||
+    workspaceCandidate ||
+    findCompilerRootFrom(activeDocDir) ||
+    findCompilerRootFrom(process.env.CY_COMPILER_ROOT) ||
+    homeDefaultCandidate ||
+    path.resolve(realExtensionPath, '..');
 
   const lspSrcRoot = path.join(compilerRoot, 'lsp', 'src');
   const dapSrcRoot = path.join(compilerRoot, 'dap', 'src');
@@ -47,7 +67,8 @@ export function resolveToolchainPaths(extensionPath: string): ResolvedToolchainP
     compilerRoot,
     lspSrcRoot,
     dapSrcRoot,
-    lldbDapPath
+    lldbDapPath,
+    pythonFallbackNote: fallbackNote
   };
 }
 
@@ -120,6 +141,24 @@ export class CyLspClientManager implements vscode.Disposable {
     }
     this.updateStatusBar('starting');
     const toolchain = resolveToolchainPaths(this.context.extensionPath);
+    if (toolchain.pythonFallbackNote) {
+      this.outputChannel.appendLine(`[Cy LSP] ${toolchain.pythonFallbackNote}`);
+    }
+    this.outputChannel.appendLine(
+      `[Cy LSP] pythonPath=${toolchain.pythonPath} | compilerRoot=${toolchain.compilerRoot}`
+    );
+    if (!fs.existsSync(path.join(toolchain.lspSrcRoot, 'cy_lang_server'))) {
+      this.updateStatusBar('error');
+      const msg = `Cy Language Server package not found at ${toolchain.lspSrcRoot}. Set "cy.compilerRoot" in VS Code settings.`;
+      this.outputChannel.appendLine(`[Cy LSP] ${msg}`);
+      void vscode.window.showErrorMessage(msg, 'Open Log').then((choice) => {
+        if (choice === 'Open Log') {
+          this.outputChannel.show(true);
+        }
+      });
+      return;
+    }
+
     const typeflowDiagnostics = vscode.workspace
       .getConfiguration('cy')
       .get<boolean>('analysis.typeflowDiagnostics', false);
@@ -140,13 +179,17 @@ export class CyLspClientManager implements vscode.Disposable {
         typeflowDiagnostics
       }
     };
-    this.client = new LanguageClient(
+    const client = new LanguageClient(
       'cy-lang-server',
       'Cy Language Server',
       serverOptions,
       clientOptions
     );
-    this.client.onDidChangeState((change) => {
+    this.client = client;
+    client.onDidChangeState((change) => {
+      if (this.client !== client) {
+        return;
+      }
       if (change.newState === State.Running) {
         this.updateStatusBar('running');
       } else if (change.newState === State.Starting) {
@@ -156,11 +199,20 @@ export class CyLspClientManager implements vscode.Disposable {
       }
     });
     try {
-      await this.client.start();
+      await client.start();
       this.updateStatusBar('running');
     } catch (err) {
+      if (this.client === client) {
+        this.client = undefined;
+      }
       this.updateStatusBar('error');
-      this.outputChannel.appendLine(`Failed to start Cy Language Server: ${String(err)}`);
+      const errMsg = `Failed to start Cy Language Server: ${String(err)}`;
+      this.outputChannel.appendLine(`[Cy LSP] ${errMsg}`);
+      void vscode.window.showErrorMessage(errMsg, 'Open Cy Log').then((choice) => {
+        if (choice === 'Open Cy Log') {
+          this.outputChannel.show(true);
+        }
+      });
     }
   }
 
@@ -176,7 +228,13 @@ export class CyLspClientManager implements vscode.Disposable {
     const active = this.client;
     this.client = undefined;
     this.updateStatusBar('stopped');
-    await active.stop();
+    if (active.isRunning()) {
+      try {
+        await active.stop();
+      } catch {
+        // Ignore transport teardown errors when the server already exited.
+      }
+    }
   }
 
   public dispose(): void {

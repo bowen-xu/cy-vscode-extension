@@ -51,6 +51,9 @@ export class CyDebugConfigurationProvider implements vscode.DebugConfigurationPr
         }
       }
     }
+    if (config.console !== 'internalConsole' && !config.internalConsoleOptions) {
+      config.internalConsoleOptions = 'neverOpen';
+    }
     return config;
   }
 }
