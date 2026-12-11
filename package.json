@@ -4,6 +4,7 @@
   "description": "Language support and source-level debugging for the Cy programming language.",
   "version": "0.1.0",
   "publisher": "cy-lang",
+  "icon": "images/cy-lang-logo.png",
   "license": "MIT",
   "private": true,
   "homepage": "https://github.com/bowen-xu/cy-vscode-extension#readme",
@@ -54,6 +55,10 @@
         "extensions": [
           ".cy"
         ],
+        "icon": {
+          "light": "./images/cy-lang-logo.png",
+          "dark": "./images/cy-lang-logo.png"
+        },
         "configuration": "./language-configuration.json"
       }
     ],
