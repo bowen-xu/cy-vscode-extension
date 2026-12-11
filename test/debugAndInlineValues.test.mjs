@@ -100,6 +100,6 @@ test('selectToolchainPython falls back from non-cylang conda env (e.g. NARS) to 
 });
 
 test('quotePosixArg leaves clean paths unquoted and safely escapes spaces/quotes', () => {
-  assert.equal(quotePosixArg('/Users/bowenxu/Codes/cy-lang/examples/fib.cy'), '/Users/bowenxu/Codes/cy-lang/examples/fib.cy');
+  assert.equal(quotePosixArg('/workspace/cy-lang/examples/fib.cy'), '/workspace/cy-lang/examples/fib.cy');
   assert.equal(quotePosixArg('/tmp/my dir/a\'b.cy'), "'/tmp/my dir/a'\\''b.cy'");
 });
