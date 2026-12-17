@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CY_BUILD_FAILED_EVENT, isCyBuildFailedEvent } from '../out/buildFeedbackCore.js';
 import {
   extractInlineValuesForViewport,
   findEnclosingFunctionStartLine,
@@ -91,6 +92,28 @@ test('resolveCyLaunchConfiguration supports zero-config F5, integratedTerminal, 
   assert.equal(initial.length, 1);
   assert.equal(initial[0]?.type, 'cy');
   assert.equal(initial[0]?.console, 'integratedTerminal');
+});
+
+test('isCyBuildFailedEvent accepts the adapter event and rejects other custom events', () => {
+  const failed = {
+    event: CY_BUILD_FAILED_EVENT,
+    body: {
+      message: 'Cy 调试构建失败: /workspace/demo/app.cy:2:5: error: boom',
+      diagnostics: [{ path: '/workspace/demo/app.cy', line: 2, column: 5, message: 'boom' }]
+    }
+  };
+  assert.equal(isCyBuildFailedEvent(failed), true);
+  assert.equal(isCyBuildFailedEvent({ event: CY_BUILD_FAILED_EVENT, body: { message: '', diagnostics: [] } }), true);
+
+  assert.equal(CY_BUILD_FAILED_EVENT, 'cyBuildFailed');
+  assert.equal(isCyBuildFailedEvent({ event: 'otherEvent', body: failed.body }), false);
+  assert.equal(isCyBuildFailedEvent({ event: CY_BUILD_FAILED_EVENT }), false);
+  assert.equal(isCyBuildFailedEvent({ event: CY_BUILD_FAILED_EVENT, body: 'failed' }), false);
+  assert.equal(isCyBuildFailedEvent({ event: CY_BUILD_FAILED_EVENT, body: { message: 7 } }), false);
+  assert.equal(
+    isCyBuildFailedEvent({ event: CY_BUILD_FAILED_EVENT, body: { message: 'boom', diagnostics: 'x' } }),
+    false
+  );
 });
 
 test('selectToolchainPython falls back from non-cylang conda env (e.g. NARS) to cylang', () => {

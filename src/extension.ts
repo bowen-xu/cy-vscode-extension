@@ -1,5 +1,6 @@
 import * as path from 'node:path';
 import * as vscode from 'vscode';
+import { CyBuildFailureReporter } from './buildFeedback.js';
 import {
   CyDebugAdapterDescriptorFactory,
   CyDebugConfigurationProvider
@@ -76,7 +77,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     vscode.languages.registerInlineValuesProvider(
       { language: 'cy' },
       new CyInlineValuesProvider()
-    )
+    ),
+    new CyBuildFailureReporter()
   );
 
   context.subscriptions.push(

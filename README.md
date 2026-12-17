@@ -13,6 +13,7 @@ Official Visual Studio Code extension for the [Cy programming language](https://
 - **Grammar-Synced Syntax Highlighting**: TextMate grammar generated directly from `cyc/grammar/definition/Cy.g4` so highlighting stays in sync with the compiler.
 - **Language Server Integration (`cy-lang-server`)**: Diagnostics, semantic tokens, hover, go-to-definition, references, document symbols, completion, and signature help.
 - **Source-Level Debugging (`cy-lang-dap`)**: Editor title Run/Debug buttons, zero-config `F5` launch, integrated terminal I/O, clean `Locals`/`Globals` trees, Cy exception breakpoints, and inline variable values.
+- **Debug Build Feedback**: While `F5` compiles the program, the status bar shows a cancellable progress indicator that follows the compiler stages; when the program has not changed since the last build, the indicator reports that it is already up to date and the debugger starts without recompiling. If the build fails, the error popup shows the first error and the Debug Console opens with every compile error as a link to its source line.
 
 ## Installation (Local Package)
 

@@ -58,9 +58,16 @@ export function resolveToolchainPaths(extensionPath: string): ResolvedToolchainP
   const lspSrcRoot = path.join(compilerRoot, 'lsp', 'src');
   const dapSrcRoot = path.join(compilerRoot, 'dap', 'src');
   const configuredLldbDap = config.get<string>('lldbDapPath', '').trim();
-  const homebrewLldbDap = '/opt/homebrew/opt/llvm/bin/lldb-dap';
-  const lldbDapPath =
-    configuredLldbDap || (fs.existsSync(homebrewLldbDap) ? homebrewLldbDap : undefined);
+  const homebrewLldbDapCandidates = [
+    '/opt/homebrew/opt/lldb/bin/lldb-dap',
+    '/usr/local/opt/lldb/bin/lldb-dap',
+    '/opt/homebrew/opt/llvm/bin/lldb-dap',
+    '/usr/local/opt/llvm/bin/lldb-dap'
+  ];
+  const discoveredHomebrewLldbDap = homebrewLldbDapCandidates.find((candidate) =>
+    fs.existsSync(candidate)
+  );
+  const lldbDapPath = configuredLldbDap || discoveredHomebrewLldbDap;
 
   return {
     pythonPath,

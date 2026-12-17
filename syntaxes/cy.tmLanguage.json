@@ -220,7 +220,7 @@
       "patterns": [
         {
           "name": "support.type.cy",
-          "match": "\\b(array|bool|callable|const|cref|dict|float32|float64|ilist|int16|int32|int64|int8|Iterable|Iterator|list|NoneType|optional|ref|set|slice|str|tuple|type|uint16|uint32|uint64|uint8|uref|variant|vref)\\b"
+          "match": "\\b(array|bool|callable|const|cref|float32|float64|ilist|int16|int32|int64|int8|Iterable|Iterator|NoneType|optional|ref|tuple|type|uint16|uint32|uint64|uint8|uref|variant|vref)\\b"
         }
       ]
     },
@@ -236,7 +236,7 @@
       "patterns": [
         {
           "name": "support.function.builtin.cy",
-          "match": "\\b(alloc|classmethod|dealloc|hasattr|isinstance|len|overload|print|property|staticmethod|unsafe_cast)\\b"
+          "match": "\\b(alignof|alloc|classmethod|dealloc|eh_is_active_unwind|eh_terminate|hasattr|isinstance|len|overload|print|property|ptr_destroy|ptr_init|ptr_memcpy|ptr_memmove|ptr_trap|realloc|sizeof|staticmethod|type_desc|type_desc_copy_init|type_desc_drop|type_desc_eq|type_desc_hash|unsafe_cast)\\b"
         }
       ]
     },
